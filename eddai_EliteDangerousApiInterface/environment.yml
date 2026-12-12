@@ -13,8 +13,8 @@ dependencies:
       - python-logging-loki-v2==1.1.1
       - python-json-logger==4.0.0
       - celery==5.4.0
-      - django==5.1.1
-      - django-cacheops==7.1
+      - django==5.2.20
+      - django-cacheops==7.2
       - django-filter==24.2
       - djangorestframework==3.15.1
       - djangorestframework-gis==1.1
@@ -28,5 +28,6 @@ dependencies:
       - psycopg==3.2.1
       - psycopg[pool]==3.2.1
       - daphne==4.1.2
-      - django-celery-beat==2.7.0
+      - django-celery-beat==2.9.0
+      - django-health-check[redis,rabbitmq,celery]==4.8.0
 prefix: edda
