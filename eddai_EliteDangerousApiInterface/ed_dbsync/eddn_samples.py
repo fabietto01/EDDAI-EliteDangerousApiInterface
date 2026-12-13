@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 from ed_dbsync.analysts.exception import NotSerializerError
 from ed_dbsync.dataclass import IncomingData
 from ed_dbsync.analysts import (
@@ -37,4 +40,18 @@ def get_sample_key(instance: IncomingData) -> str:
     schema = get_schema_key(instance)
     variant = get_variant(instance)
     return f"{schema}/{variant}"
+
+
+def load_eddn_samples(directory: str | Path) -> list[IncomingData]:
+    samples = []
+    for path in sorted(Path(directory).rglob("*.json")):
+        with path.open("r", encoding="utf-8") as file:
+            payload = json.load(file)
+        samples.append(IncomingData(data=payload.get("data", payload), source="eddn"))
+    return samples
+
+
+def resolve_serializer(instance: IncomingData):
+    analyst = get_eddn_analyst_class(instance)(instance, agent=None)
+    return analyst.get_serializer_class()
 
