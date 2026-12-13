@@ -42,7 +42,11 @@ class System(OwnerAndDateModels, models.Model):
         Low = 'L', _('Low')
         Medium = 'M', _('Medium')
         High = 'H', _('High')
-        Anarchy = 'A', _('Anarchy')
+        Anarchy = 'A', _('Un-Policed')
+        Lawless = 'W', _('Lawless')
+        CriminalLow = 'CL', _('Low Criminal')
+        CriminalMedium = 'CM', _('Medium Criminal')
+        CriminalHigh = 'CH', _('High Criminal')
 
     name = models.CharField(
         max_length=100, unique=True, verbose_name=_('name')
@@ -56,7 +60,7 @@ class System(OwnerAndDateModels, models.Model):
         unique=True,
     )
     security = models.CharField(
-        verbose_name=_('security'), max_length=1, 
+        verbose_name=_('security'), max_length=2,
         choices=SecurityChoices.choices, blank=True, null=True
     )
     population = models.PositiveBigIntegerField(

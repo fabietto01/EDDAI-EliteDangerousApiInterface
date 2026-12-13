@@ -378,6 +378,24 @@
         }
     },
     {
+        "model": "ed_station.service",
+        "pk": 42,
+        "fields": {
+            "_eddn": "UnderworldContact",
+            "name": "Underworld Contact",
+            "description": null
+        }
+    },
+    {
+        "model": "ed_station.service",
+        "pk": 43,
+        "fields": {
+            "_eddn": "squadronBank",
+            "name": "Squadron Bank",
+            "description": null
+        }
+    },
+    {
         "model": "ed_station.stationtype",
         "pk": 1,
         "fields": {
@@ -500,6 +518,15 @@
         "fields": {
             "_eddn": "PlanetaryConstructionDepot",
             "name": "Planetary Construction Depot",
+            "description": ""
+        }
+    },
+    {
+        "model": "ed_station.stationtype",
+        "pk": 15,
+        "fields": {
+            "_eddn": null,
+            "name": "Dodec",
             "description": ""
         }
     }

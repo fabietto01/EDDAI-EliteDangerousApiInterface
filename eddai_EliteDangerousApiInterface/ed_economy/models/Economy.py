@@ -19,7 +19,7 @@ class Economy(AbstractDataEDDN, models.Model):
     @staticmethod
     def get_max_proportion() -> float:
         """Return the maximum proportion value for an economy."""
-        return 3.0
+        return 6.0
     
     @staticmethod
     def get_min_proportion() -> float:
