@@ -41,9 +41,9 @@ ENV APP_HOME=/app \
     PATH=/opt/eddai/bin:$PATH \
     PROJ_LIB=/opt/eddai/share/proj
 
-# Install only the runtime tools required by the entrypoint and user setup
+# Install runtime tools for the entrypoint, user setup, and health check
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends bash passwd && \
+    apt-get install -y --no-install-recommends bash curl passwd && \
     rm -rf /var/lib/apt/lists/*
 
 # Copy only the application environment, not the Conda installation

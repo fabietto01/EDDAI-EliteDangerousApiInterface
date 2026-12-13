@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     'django_filters', #pip install django-filter
     'django_celery_beat', #pip install django-celery-beat
     'cacheops', #pip install django-cacheops
+    'health_check', #pip install django-health-check
     
     'allauth', #pip install django-allauth
     'allauth.account', 
