@@ -3,6 +3,7 @@
 	"dockerComposeFile": "docker-compose.dev.yml",
 	"service": "app",
 	"workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
+	"postStartCommand": "bash .devcontainer/fix-git-permissions.sh",
 	"customizations": {
 		"vscode": {
 			"extensions": [

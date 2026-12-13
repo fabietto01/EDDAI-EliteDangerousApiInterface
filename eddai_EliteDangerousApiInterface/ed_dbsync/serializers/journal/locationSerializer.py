@@ -88,7 +88,7 @@ class LocationSerializer(BaseJournalSerializer):
     StationEconomies = serializers.ListField(
         child=EconomySerializer(),
         min_length = 1,
-        max_length = 2,
+        max_length = 8,
         required=False,
     )
     StationFaction = MinorFactionSerializer(

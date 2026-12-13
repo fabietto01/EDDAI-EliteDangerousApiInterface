@@ -18,6 +18,16 @@ class SystemViewSetTestCase(APITestCase):
 
     fixtures = ['user', 'economy', 'system', 'body', 'bgs', 'exploration', 'material', 'mining', 'station']
 
+    def test_filter_criminal_security(self):
+        system = System.objects.first()
+        for security, _ in System.SecurityChoices.choices:
+            with self.subTest(security=security):
+                System.objects.filter(pk=system.pk).update(security=security)
+                response = self.client.get(reverse('system-list'), {'security': security})
+                self.assertEqual(response.status_code, status.HTTP_200_OK)
+                self.assertIn(system.pk, [result['id'] for result in response.data['results']])
+
+
     def test_get_request(self):
         response = self.client.get(reverse('system-list'))
         self.assertEqual(response.status_code, status.HTTP_200_OK)
