@@ -43,7 +43,7 @@ class System(OwnerAndDateModels, models.Model):
         Medium = 'M', _('Medium')
         High = 'H', _('High')
         Anarchy = 'A', _('Un-Policed')
-        Lawless = 'W', _('Lawless')
+        Lawless = 'LA', _('Lawless')
         CriminalLow = 'CL', _('Low Criminal')
         CriminalMedium = 'CM', _('Medium Criminal')
         CriminalHigh = 'CH', _('High Criminal')

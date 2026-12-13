@@ -28,7 +28,10 @@ class SystemSecurityChoiceField(serializers.ChoiceField):
         match = self.SYSTEM_SECURITY_RE.fullmatch(data) or self.GALAXY_MAP_INFO_RE.fullmatch(data)
         if match:
             state = match.group(1)
-            value = state[0].upper() if state != 'None' else ''
+            if state.lower() == 'lawless':
+                value = state[:2].upper()
+            else:
+                value = state[0].upper() if state != 'None' else ''
         else:
             value = ''
 

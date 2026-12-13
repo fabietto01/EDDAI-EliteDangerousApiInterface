@@ -13,6 +13,6 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name='system',
             name='security',
-            field=models.CharField(blank=True, choices=[('L', 'Low'), ('M', 'Medium'), ('H', 'High'), ('A', 'Un-Policed'), ('W', 'Lawless'), ('CL', 'Low Criminal'), ('CM', 'Medium Criminal'), ('CH', 'High Criminal')], max_length=2, null=True, verbose_name='security'),
+            field=models.CharField(blank=True, choices=[('L', 'Low'), ('M', 'Medium'), ('H', 'High'), ('A', 'Un-Policed'), ('LA', 'Lawless'), ('CL', 'Low Criminal'), ('CM', 'Medium Criminal'), ('CH', 'High Criminal')], max_length=2, null=True, verbose_name='security'),
         ),
     ]
