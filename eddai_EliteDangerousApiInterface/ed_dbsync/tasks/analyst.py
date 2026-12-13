@@ -8,7 +8,10 @@ from users.models import User
 from ed_dbsync.dataclass import IncomingData
 
 from ed_dbsync.analysts.base import BaseDataAnalyst
-from ed_dbsync.analysts import JournalAnalyst, Commodity3Analyst
+from ed_dbsync.analysts import (
+    JournalAnalyst,
+    get_eddn_analyst_class,
+)
 
 log = get_task_logger(__name__)
 
@@ -46,12 +49,10 @@ class AnalystTasck(Task):
         return analyst_class(istance=istance, *args, **kwargs)
         
     def analyst_eddn(self, istance:IncomingData):
-        if istance.data["$schemaRef"] == "https://eddn.edcd.io/schemas/journal/1":
-            return JournalAnalyst
-        elif istance.data["$schemaRef"] == "https://eddn.edcd.io/schemas/commodity/3":
-            return Commodity3Analyst
-        else:
-            raise NotSourceError(f"Unsupported EDDN schemaRef: {istance.data['$schemaRef']}")
+        try:
+            return get_eddn_analyst_class(istance)
+        except ValueError as error:
+            raise NotSourceError(str(error)) from error
 
     def analyst_capi_api(self, istance:IncomingData):
         return JournalAnalyst

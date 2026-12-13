@@ -1,6 +1,10 @@
-import zlib, zmq, json
-from typing import Optional
+import json
 import logging
+import time
+import zlib
+from typing import Callable, Iterator, Optional
+
+import zmq
 
 from django.conf import settings
 from django.contrib.auth import authenticate
@@ -9,22 +13,9 @@ from ed_dbsync.tasks import AnalystTasck
 from ed_dbsync.dataclass import IncomingData
 from users.models import User
 
+
 class EDDNClient:
-    """
-    This class represents a client for the EDDN (Elite Dangerous Data Network) service.
-
-    Attributes:
-        log (Logger): The logger instance for logging messages.
-        debug (bool): A flag indicating whether debug mode is enabled.
-        timeout (int): The timeout value for receiving messages from the EDDN broker.
-        rely (str): The address of the EDDN broker to connect to.
-        authori_softwers (list): A list of authorized software names.
-        name (str): The name of the EDDN service.
-
-    Methods:
-        connect(): Connects to the EDDN broker and starts receiving messages.
-        receive(subscriber: zmq.Socket): Receives messages from the EDDN broker and processes them.
-    """
+    """Receive EDDN messages for Celery or a caller-provided handler."""
     log = logging.getLogger('eddn')
     timeout = settings.EDDN_TIMEOUT
     rely = settings.EDDN_RELY
@@ -32,84 +23,163 @@ class EDDNClient:
 
     _agent: Optional[User] = None
 
+    def __init__(
+        self,
+        relay: Optional[str] = None,
+        timeout: Optional[int] = None,
+        authorized_software: Optional[list[str]] = None,
+    ) -> None:
+        if relay is not None:
+            self.rely = relay
+        if timeout is not None:
+            self.timeout = timeout
+        if authorized_software is not None:
+            self.authori_softwers = authorized_software
+
     @property
     def agent(self) -> User:
         """
         restituisce l'utente utilizzato per inviare il datto
         """
-        if not self._agent:
+        if self._agent is None:
             self._agent = authenticate(
                 username=settings.EDDN_USER_NAME_AGENT,
                 password=settings.EDDN_USER_PASSWORD_AGENT
             )
+            if self._agent is None:
+                raise RuntimeError("Unable to authenticate the EDDN agent")
         return self._agent
 
-    def connect(self):
-        """
-        Connects to the EDDN broker and starts receiving messages.
+    def create_subscriber(self, context: Optional[zmq.Context] = None) -> zmq.Socket:
+        """Create a connected subscriber; callers own the socket and context."""
+        owns_context = context is None
+        if context is None:
+            context = zmq.Context()
+        try:
+            subscriber = context.socket(zmq.SUB)
+        except zmq.ZMQError:
+            if owns_context:
+                context.term()
+            raise
+        try:
+            subscriber.setsockopt(zmq.SUBSCRIBE, b"")
+            subscriber.setsockopt(zmq.RCVTIMEO, self.timeout)
+            subscriber.connect(self.rely)
+        except zmq.ZMQError:
+            subscriber.close(0)
+            if owns_context:
+                context.term()
+            raise
+        return subscriber
 
-        Raises:
-            zmq.ZMQError: If there is an error connecting to the EDDN broker.
+    def decode_message(self, compressed: bytes) -> dict:
+        """Decompress and decode a JSON object from the relay."""
+        decompressed = zlib.decompress(compressed)
+        data = json.loads(decompressed)
+        if not isinstance(data, dict):
+            raise ValueError("EDDN message must be a JSON object")
+        return data
+
+    def receive_message(self, subscriber: zmq.Socket) -> IncomingData:
+        """Receive and wrap one EDDN message."""
+        compressed = subscriber.recv()
+        data = self.decode_message(compressed)
+        return IncomingData(data=data, source="eddn")
+
+    def iter_messages(self, subscriber: Optional[zmq.Socket] = None) -> Iterator[IncomingData]:
+        """Yield messages until timeout; close only resources created here."""
+        context = None
+        try:
+            if subscriber is None:
+                context = zmq.Context()
+                subscriber = self.create_subscriber(context)
+            while True:
+                try:
+                    instance = self.receive_message(subscriber)
+                except zmq.Again:
+                    return
+                except (zlib.error, ValueError):
+                    self.log.warning("Invalid EDDN message from %s", self.rely, exc_info=True)
+                    continue
+                self.log.debug(
+                    "Received and decompressed message",
+                    extra={
+                        "istance_id": instance.guid,
+                        "istance_source": instance.source,
+                        "istance": instance,
+                    },
+                )
+                yield instance
+        finally:
+            if context is not None:
+                if subscriber is not None:
+                    subscriber.close(0)
+                context.term()
+
+    def is_authorized_software(self, instance: IncomingData) -> bool:
+        header = instance.data.get("header", {})
+        if not isinstance(header, dict):
+            self.log.warning("Invalid EDDN header", extra={"istance_id": instance.guid})
+            return False
+        return header.get("softwareName") in self.authori_softwers
+
+    def process_message(self, instance: IncomingData) -> bool:
+        if not self.is_authorized_software(instance):
+            return False
+
+        self.log.info(
+            "Send message to worker",
+            extra={"istance_id": instance.guid, "istance_source": instance.source},
+        )
+        AnalystTasck().apply_async(
+            kwargs={"istance": instance, "agent": self.agent},
+            queue="ed_dbsync",
+        )
+        return True
+
+    def connect(self, handler: Optional[Callable[[IncomingData], object]] = None) -> None:
+        """Continuously reconnect and dispatch messages until interrupted.
+
+        By default, authorized messages go to Celery. A handler receives every
+        decoded message instead, and its exceptions propagate to the caller.
         """
         self.log.info("Create a Socket associated with this Context")
         context = zmq.Context()
-        subscriber = context.socket(zmq.SUB)
-        subscriber.setsockopt(zmq.SUBSCRIBE, b"")
-        subscriber.setsockopt(zmq.RCVTIMEO, self.timeout)
-        self.log.info("created a socket")
-        while True:
-            try:
-                subscriber.connect(self.rely)
-                self.log.info("Connecting to EDDN")
-                self.receive(subscriber)
-                self.log.error(f"Disconecter from {self.rely}")
-            except zmq.ZMQError as e:
-                subscriber.disconnect(self.rely)
-                self.log.critical(f"Failed to connecting EDDN broker: %s", e, exc_info=True)
+        try:
+            while True:
+                try:
+                    subscriber = self.create_subscriber(context)
+                except zmq.ZMQError:
+                    self.log.exception("Failed to connect to EDDN relay %s", self.rely)
+                    time.sleep(1)
+                    continue
+                try:
+                    messages = self.iter_messages(subscriber)
+                    while True:
+                        try:
+                            instance = next(messages)
+                        except StopIteration:
+                            self.log.warning("EDDN relay %s timed out", self.rely)
+                            break
+                        except zmq.ZMQError:
+                            self.log.exception("Failed to receive from EDDN relay %s", self.rely)
+                            break
+                        if handler is None:
+                            self.process_message(instance)
+                        else:
+                            handler(instance)
+                finally:
+                    subscriber.close(0)
+                time.sleep(1)
+        finally:
+            context.term()
 
-    def receive(self, subscriber: zmq.Socket):
-        """
-        Receives messages from the EDDN broker and processes them.
-
-        Args:
-            subscriber (zmq.Socket): The subscriber socket for receiving messages.
-
-        Raises:
-            zlib.error: If there is an error decompressing the message.
-            json.JSONDecodeError: If there is an error decoding the message.
-        """
-        while True:
-            dataCompres = subscriber.recv()
-            if dataCompres == False:
-                self.log.error(f"The connection was lost From {self.rely}")
-                break
-
-            dataDeCompress = zlib.decompress(dataCompres)
-            if dataDeCompress == False:
-                self.log.error(f"Failed to decompress message")
-                break
-            
-            dataJson = json.loads(dataDeCompress)
-            if dataJson == False:
-                self.log.error(f"Failed to decode message")
-                break
-
-            istance = IncomingData(data=dataJson, source="eddn")
-            self.log.debug(
-                f"Received and decompressed message", 
-                extra={
-                    'istance_id': istance.guid,
-                    'istance_source':istance.source,
-                    'istance': istance
-                }
-            )
-
-            if dataJson['header']['softwareName'] in self.authori_softwers:
-                self.log.info(
-                    f"Send message to worker", 
-                    extra={'istance_id': istance.guid, 'istance_source':istance.source}
-                )
-                AnalystTasck().apply_async(
-                    kwargs={'istance':istance, 'agent':self.agent}, 
-                    queue="ed_dbsync"
-                )
+    def receive(
+        self, subscriber: zmq.Socket, handler: Optional[Callable[[IncomingData], object]] = None
+    ) -> None:
+        """Dispatch messages from a caller-owned subscriber until timeout."""
+        for instance in self.iter_messages(subscriber):
+            if handler is None:
+                self.process_message(instance)
+            else:
+                handler(instance)
