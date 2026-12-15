@@ -14,8 +14,6 @@ from pathlib import Path
 import os
 import sys
 
-DEFAULT_EXCEPTION_REPORTER_FILTER = 'eddai_EliteDangerousApiInterface.exceptionReporterFilter.EDDAISafeExceptionReporterFilter'
-
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
@@ -265,6 +263,10 @@ EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.0/ref/settings/#default-auto-field
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# Exception reporter filter
+# https://docs.djangoproject.com/en/5.2/ref/settings/#std-setting-DEFAULT_EXCEPTION_REPORTER_FILTER
+DEFAULT_EXCEPTION_REPORTER_FILTER = 'eddai_EliteDangerousApiInterface.exceptionReporterFilter.EDDAISafeExceptionReporterFilter'
 
 # La configurazione per il framework REST è tutta con namespace all'interno di una singola impostazione Django
 # https://www.django-rest-framework.org/api-guide/settings/
