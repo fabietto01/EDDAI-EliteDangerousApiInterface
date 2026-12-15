@@ -14,6 +14,8 @@ from pathlib import Path
 import os
 import sys
 
+DEFAULT_EXCEPTION_REPORTER_FILTER = 'eddai_EliteDangerousApiInterface.exceptionReporterFilter.EDDAISafeExceptionReporterFilter'
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
