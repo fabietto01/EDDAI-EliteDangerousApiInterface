@@ -12,7 +12,7 @@ dependencies:
   - pip:
       - python-logging-loki-v2==1.1.1
       - django-debug-toolbar==6.1.0
-      - celery==5.4.0
+      - celery==5.7.0
       - django==5.2.20
       - django-cacheops==7.2
       - django-filter==24.2
@@ -22,8 +22,8 @@ dependencies:
       - pyjwt==2.10.1 
       - requests-oauthlib==2.0.0
       - django-allauth==65.7.0
-      - gevent==24.2.1
-      - redis==5.0.4
+      - gevent==26.9.0
+      - redis==6.4.0
       - pyzmq==26.0.3
       - psycopg==3.2.1
       - psycopg[pool]==3.2.1

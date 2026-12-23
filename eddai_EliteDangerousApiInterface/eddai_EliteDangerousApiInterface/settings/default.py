@@ -325,22 +325,30 @@ CELERY_ACCEPT_CONTENT = ['application/json', 'application/x-python-serialize']
 #impostazioni per la gestione delle code predefinata di celery
 #https://docs.celeryq.dev/en/stable/userguide/configuration.html#std-setting-task_default_queue
 CELERY_TASK_DEFAULT_QUEUE = 'default'
+CELERY_TASK_DEFAULT_EXCHANGE = 'eddai.tasks'
+CELERY_TASK_DEFAULT_EXCHANGE_TYPE = 'topic'
+CELERY_TASK_DEFAULT_ROUTING_KEY = 'task.default'
+CELERY_BROKER_TRANSPORT_OPTIONS = {'confirm_publish': True}
 
 #impostazione per la gestione delle code dei task di celery
 #https://docs.celeryq.dev/en/stable/userguide/configuration.html#std-setting-task_queues
-from kombu import Queue
+from kombu import Exchange, Queue
+
+task_exchange = Exchange('eddai.tasks', type='topic', durable=True)
 CELERY_TASK_QUEUES = (
-    Queue('default', routing_key='task.#'),
-    Queue('ed_dbsync', routing_key='ed_dbsync.#'),
-    Queue('admin', routing_key='admin.#'),
+    Queue('default', task_exchange, routing_key='task.default',
+          queue_arguments={'x-queue-type': 'quorum'}),
+    Queue('ed_dbsync', task_exchange, routing_key='ed_dbsync.task',
+          queue_arguments={'x-queue-type': 'quorum'}),
+    Queue('admin', task_exchange, routing_key='admin.task',
+          queue_arguments={'x-queue-type': 'quorum'}),
 )
 
 #impostazione per la gestione dei ruting dei tasck di celery
 #https://docs.celeryq.dev/en/stable/userguide/configuration.html#task-routes
 CELERY_TASK_ROUTES = {
-    "ed_dbsync.#": {
+    "ed_dbsync.*": {
         "queue": "ed_dbsync",
-        "routing_key": "ed_dbsync.#",
     }
 }
 
