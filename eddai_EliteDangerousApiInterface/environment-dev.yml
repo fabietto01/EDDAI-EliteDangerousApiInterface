@@ -13,6 +13,7 @@ dependencies:
       - python-logging-loki-v2==1.1.1
       - django-debug-toolbar==6.1.0
       - celery==5.7.0
+      - flower==2.2.0
       - django==5.2.20
       - django-cacheops==7.2
       - django-filter==24.2
