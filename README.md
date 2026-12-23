@@ -12,6 +12,63 @@ This is an open-source project written in Python, Django, Django REST Framework,
 
 ## Development Guide
 
+### Celery and RabbitMQ delayed retries
+
+The default configuration declares the existing `default`, `ed_dbsync`, and
+`admin` queues as quorum queues bound to the new `eddai.tasks` topic exchange,
+with publisher confirms enabled. Celery detects quorum queues and configures
+native delayed delivery for ETA tasks and retries.
+
+Before enabling delayed delivery in production:
+
+1. Verify RabbitMQ supports quorum queue TTL and at-least-once dead lettering
+   (RabbitMQ 3.10 or later), and check disk, memory, queue limits, and vhost
+   permissions for Celery's delayed queues and exchanges.
+2. Verify all three existing queues really are quorum queues with compatible
+   declaration arguments. If any are classic, they cannot be converted in
+   place: drain or safely migrate their pending messages and create quorum
+   queues before deployment. Back up and account for unacknowledged and delayed
+   work; do not delete pending messages. Existing queue names are retained.
+3. Before starting upgraded workers, declare **all three queues**, even when a
+   worker consumes only one with `-Q`. Celery binds all configured queues to
+   delayed delivery at startup; missing queues can leave bindings absent while
+   the worker continues running. With the production settings and credentials
+   loaded, run this once from the application directory:
+
+   ```sh
+   python manage.py shell -c '
+   from eddai_EliteDangerousApiInterface.celery import app
+   with app.connection_for_write() as connection:
+       for queue in app.amqp.queues.values():
+           queue(connection).declare()
+   '
+   ```
+
+   Start upgraded workers, check their delayed-delivery setup logs and
+   bindings, and only then enable upgraded producers and beat. Coordinate all
+   processes: preserve old direct exchanges and bindings until old producers
+   and pending work are drained. Review database-stored beat routing overrides
+   and external publishers. Use a maintenance window or a tested phased
+   migration; verify both old and new paths before removing old bindings.
+4. Test real initial ETA tasks and analysis retries against RabbitMQ, including
+   routing, worker restarts, broker node loss, delayed queue capacity, and
+   duplicate handling. RabbitMQ 4.x quorum queues have a default delivery
+   limit; review dead-letter handling and redelivery policy to avoid losing
+   repeatedly returned messages.
+5. Review the worker `--autoscale` configuration: Celery documents limitations
+   with quorum queues. Monitor worker RAM, RabbitMQ unacknowledged messages,
+   delayed queues, and setup warnings. Keep the temporary six-hour
+   `consumer_timeout` until the replacement has been validated.
+
+The Redis client and gevent versions are updated alongside Celery: Kombu 5.7's
+Redis extra requires redis-py 6.4 or newer, and Celery 5.7's gevent extra
+specifies gevent 26.9.0. Celery 5.7 requires Python 3.10 or newer; this project
+uses Python 3.11. Celery's task routing attributes and `task_sent` signal are
+deprecated for removal in 6.0; use `task_routes` and publishing signals instead.
+
+See the [Celery RabbitMQ guide](https://docs.celeryq.dev/en/v5.7.0/getting-started/backends-and-brokers/rabbitmq.html)
+and [deprecation timeline](https://docs.celeryq.dev/en/v5.7.0/internals/deprecation.html).
+
 ### Setting Up the Development Environment (Recommended: Dev Containers)
 
 The easiest and recommended way to set up the development environment is using Dev Containers. This approach automatically configures all necessary dependencies (RabbitMQ, Redis, PostGIS) in an isolated container environment.

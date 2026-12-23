@@ -91,6 +91,25 @@
       "consoleTitle": "Python Debug Worker dbsync"
     },
     {
+      "name": "Python: Celery Flower",
+      "type": "debugpy",
+      "request": "launch",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}/eddai_EliteDangerousApiInterface/",
+      "envFile": "${workspaceFolder}/.env",
+      "module": "celery",
+      "args": [
+        "-A", "eddai_EliteDangerousApiInterface",
+        "flower",
+        "--address=127.0.0.1",
+        "--port=5555",
+        "--read-only",
+        "--inspect-timeout=10000",
+        "--max-tasks=10000"
+      ],
+      "consoleTitle": "Celery Flower"
+    },
+    {
       "name": "Python: Celery beat",
       "type": "debugpy",
       "request": "launch",

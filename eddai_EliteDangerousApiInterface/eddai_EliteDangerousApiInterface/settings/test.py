@@ -4,6 +4,13 @@ DEBUG = False
 
 ALLOWED_HOSTS = ['*']
 
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "root": {"handlers": ["console"], "level": "INFO"},
+}
+
 # Un elenco di tutte le persone che ricevono notifiche di errore del codice. 
 # https://docs.djangoproject.com/en/4.1/ref/settings/#admins
 ADMINS = [("Fabio Zorzetto", "fabio.zorzetto.01@gmail.com")]
